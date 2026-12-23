@@ -1,10 +1,5 @@
-# MATLAB generated files
 *.asv
 *.m~
-slprj/
-*.slxc
-*.mex*
-# OS/editor files
+*.mat
 .DS_Store
 Thumbs.db
-.vscode/

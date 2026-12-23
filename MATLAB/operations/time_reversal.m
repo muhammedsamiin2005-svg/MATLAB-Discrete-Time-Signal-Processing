@@ -1,11 +1,8 @@
 function [ny, y] = time_reversal(n, x)
-% TIME_REVERSAL Return the time-reversed sequence y[n] = x[-n].
-% The output index vector is sorted in ascending order.
-
+% TIME_REVERSAL Compute y[n]=x[-n] by reflecting sample indices.
 if numel(n) ~= numel(x)
-    error("time_reversal:SizeMismatch", "n and x must have the same length.");
+    error('n and x must have equal lengths.');
 end
-
 ny = -fliplr(n);
 y = fliplr(x);
 end

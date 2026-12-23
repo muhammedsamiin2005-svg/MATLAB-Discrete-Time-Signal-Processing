@@ -1,175 +1,230 @@
-function discrete_signal_gui()
-% DISCRETE_SIGNAL_GUI Interactive explorer for discrete-time signal operations.
-% Users can edit the signal samples and indices as well as operation settings.
+function discrete_signal_gui
+% DISCRETE_SIGNAL_GUI Interactive discrete-time signal explorer.
+% Compatible with MATLAB R2014a and later (traditional figure/uicontrol GUI).
+%
+% Run:
+%   addpath(genpath(pwd));
+%   discrete_signal_gui
 
-fig = uifigure("Name", "Discrete-Time Signal Explorer", ...
-    "Position", [100 100 1120 700]);
+nDefault = -3:4;
+xDefault = [1 0 2 4 4 3 2 1];
 
-layout = uigridlayout(fig, [2 2]);
-layout.RowHeight = {265, "1x"};
-layout.ColumnWidth = {340, "1x"};
-layout.Padding = [12 12 12 12];
-layout.RowSpacing = 10;
-layout.ColumnSpacing = 12;
+fig = figure('Name', 'Discrete-Time Signal Explorer', ...
+    'NumberTitle', 'off', 'MenuBar', 'none', 'ToolBar', 'figure', ...
+    'Position', [80 80 1120 690], ...
+    'Color', get(0, 'DefaultUicontrolBackgroundColor'), ...
+    'Resize', 'on');
 
-panel = uipanel(layout, "Title", "Signal and operation settings");
-panel.Layout.Row = 1;
-panel.Layout.Column = 1;
-controls = uigridlayout(panel, [9 2]);
-controls.RowHeight = {25, 30, 25, 30, 25, 30, 25, 30, 35};
-controls.ColumnWidth = {115, "1x"};
-controls.Padding = [8 8 8 8];
+uicontrol(fig, 'Style', 'text', 'String', 'Operation', ...
+    'Position', [20 635 115 22], 'HorizontalAlignment', 'left', ...
+    'FontWeight', 'bold');
+operation = uicontrol(fig, 'Style', 'popupmenu', ...
+    'String', {'Right shift + scale: a*x[n-k]', ...
+               'Left shift + scale: a*x[n+k]', ...
+               'Linear combination: x[n]+a*x[n-k]+b*x[n+m]', ...
+               'Periodic extension', 'Time reversal: x[-n]', ...
+               'Amplitude scaling: a*x[n]', ...
+               'First difference: x[n]-x[n-1]', ...
+               'Cumulative sum'}, ...
+    'Position', [140 635 340 26], 'BackgroundColor', 'white');
 
-uilabel(controls, "Text", "Operation");
-operation = uidropdown(controls, ...
-    "Items", {"Right shift + scale", "Left shift + scale", ...
-    "Linear combination", "Periodic extension", "Time reversal"}, ...
-    "Value", "Right shift + scale");
-operation.Layout.Row = 1; operation.Layout.Column = 2;
+makeLabel(fig, 'Indices n', 590);
+nEdit = makeEdit(fig, '-3:4', 590);
+makeLabel(fig, 'Samples x[n]', 550);
+xEdit = makeEdit(fig, '1 0 2 4 4 3 2 1', 550);
+makeLabel(fig, 'Shift / k', 510);
+kEdit = makeEdit(fig, '5', 510);
+makeLabel(fig, 'Amplitude / a', 470);
+aEdit = makeEdit(fig, '4', 470);
+makeLabel(fig, 'b coefficient', 430);
+bEdit = makeEdit(fig, '-3', 430);
+makeLabel(fig, 'Shift / m', 390);
+mEdit = makeEdit(fig, '4', 390);
+makeLabel(fig, 'Output range', 350);
+rangeEdit = makeEdit(fig, '-10:17', 350);
 
-uilabel(controls, "Text", "Indices n");
-nField = uieditfield(controls, "text", "Value", "-3:4");
-nField.Layout.Row = 2; nField.Layout.Column = 2;
+uicontrol(fig, 'Style', 'pushbutton', 'String', 'Apply operation', ...
+    'Position', [20 300 345 34], 'FontWeight', 'bold', ...
+    'Callback', @updatePlot);
 
-uilabel(controls, "Text", "Samples x[n]");
-xField = uieditfield(controls, "text", "Value", "1 0 2 4 4 3 2 1");
-xField.Layout.Row = 3; xField.Layout.Column = 2;
+uicontrol(fig, 'Style', 'pushbutton', 'String', 'Reset example', ...
+    'Position', [20 258 165 30], 'Callback', @resetExample);
+uicontrol(fig, 'Style', 'pushbutton', 'String', 'Export result to workspace', ...
+    'Position', [195 258 220 30], 'Callback', @exportResult);
 
-uilabel(controls, "Text", "Shift / k");
-shiftField = uieditfield(controls, "numeric", "Value", 5);
-shiftField.Layout.Row = 4; shiftField.Layout.Column = 2;
+ax = axes('Parent', fig, 'Units', 'pixels', ...
+    'Position', [510 125 580 500]);
+info = uicontrol(fig, 'Style', 'edit', 'Max', 5, 'Min', 0, ...
+    'Enable', 'inactive', 'HorizontalAlignment', 'left', ...
+    'BackgroundColor', 'white', 'String', ...
+    'Edit the signal and settings, then click Apply operation.', ...
+    'Position', [20 70 450 170]);
 
-uilabel(controls, "Text", "Amplitude / a");
-ampField = uieditfield(controls, "numeric", "Value", 4);
-ampField.Layout.Row = 5; ampField.Layout.Column = 2;
-
-uilabel(controls, "Text", "b coefficient");
-bField = uieditfield(controls, "numeric", "Value", -3);
-bField.Layout.Row = 6; bField.Layout.Column = 2;
-
-uilabel(controls, "Text", "m");
-mField = uieditfield(controls, "numeric", "Value", 4);
-mField.Layout.Row = 7; mField.Layout.Column = 2;
-
-uilabel(controls, "Text", "Plot n min:max");
-rangeField = uieditfield(controls, "text", "Value", "-10:17");
-rangeField.Layout.Row = 8; rangeField.Layout.Column = 2;
-
-runButton = uibutton(controls, "push", "Text", "Apply operation", ...
-    "ButtonPushedFcn", @updatePlot);
-runButton.Layout.Row = 9; runButton.Layout.Column = [1 2];
-
-ax = uiaxes(layout);
-ax.Layout.Row = [1 2];
-ax.Layout.Column = 2;
-title(ax, "Original and transformed signals");
-xlabel(ax, "Discrete-time index n"); ylabel(ax, "Amplitude");
-grid(ax, "on");
-
-info = uitextarea(layout, "Editable", "off", ...
-    "Value", {"Edit the signal and settings, then click Apply operation."});
-info.Layout.Row = 2;
-info.Layout.Column = 1;
+lastN = [];
+lastY = [];
+lastFormula = '';
 
 updatePlot();
 
     function updatePlot(~, ~)
         try
-            n0 = parseVector(nField.Value);
-            x0 = parseVector(xField.Value);
-            nPlot = parseVector(rangeField.Value);
+            n = parseVector(get(nEdit, 'String'));
+            x = parseVector(get(xEdit, 'String'));
+            nRange = parseVector(get(rangeEdit, 'String'));
+            k = readScalar(kEdit, 'k');
+            a = readScalar(aEdit, 'a');
+            b = readScalar(bEdit, 'b');
+            m = readScalar(mEdit, 'm');
+
+            validateSignal(n, x);
+            validateIndexRange(nRange);
+            if k < 0 || k ~= round(k)
+                error('Shift k must be a nonnegative integer.');
+            end
+            if m ~= round(m)
+                error('Shift m must be an integer.');
+            end
+            choice = get(operation, 'Value');
+
+            switch choice
+                case 1
+                    [ny, y] = shift_scale(n, x, k, a, 'right');
+                    formula = sprintf('y[n] = %.4g x[n-%d]', a, k);
+                case 2
+                    [ny, y] = shift_scale(n, x, k, a, 'left');
+                    formula = sprintf('y[n] = %.4g x[n+%d]', a, k);
+                case 3
+                    [ny, y] = linear_combination(n, x, a, k, b, m, nRange);
+                    formula = sprintf('y[n] = x[n] + (%.4g)x[n-%d] + (%.4g)x[n+%d]', a, k, b, m);
+                case 4
+                    [ny, y] = periodic_extension(n, x, nRange);
+                    formula = sprintf('Periodic extension, N = %d', numel(x));
+                case 5
+                    [ny, y] = time_reversal(n, x);
+                    formula = 'y[n] = x[-n]';
+                case 6
+                    [ny, y] = amplitude_scale(n, x, a);
+                    formula = sprintf('y[n] = %.4g x[n]', a);
+                case 7
+                    [ny, y] = first_difference(n, x);
+                    formula = 'y[n] = x[n] - x[n-1]';
+                case 8
+                    [ny, y] = cumulative_sum(n, x);
+                    formula = 'y[n] = sum_{k=-inf}^{n} x[k] (finite supplied support)';
+            end
         catch ME
-            uialert(fig, ME.message, "Invalid input");
-            return;
-        end
-
-        if numel(n0) ~= numel(x0) || isempty(x0)
-            uialert(fig, "The index and sample vectors must have the same nonzero length.", ...
-                "Invalid signal");
-            return;
-        end
-        if any(diff(n0) ~= 1) || any(abs(n0 - round(n0)) > 1e-10)
-            uialert(fig, "Signal indices must be consecutive integers, such as -3:4.", ...
-                "Invalid indices");
-            return;
-        end
-        if any(diff(nPlot) ~= 1) || any(abs(nPlot - round(nPlot)) > 1e-10)
-            uialert(fig, "Plot indices must be consecutive integers, such as -10:17.", ...
-                "Invalid plot range");
-            return;
-        end
-
-        shift = round(shiftField.Value);
-        a = ampField.Value;
-        b = bField.Value;
-        m = round(mField.Value);
-        if shift < 0
-            uialert(fig, "Shift k must be zero or a positive integer.", "Invalid shift");
+            errordlg(ME.message, 'Invalid input', 'modal');
             return;
         end
 
         cla(ax);
-        hold(ax, "on");
-        stem(ax, n0, x0, "filled", "DisplayName", "Original x[n]");
+        axes(ax); %#ok<LAXES>
+        stem(n, x, 'k', 'filled', 'LineWidth', 1.1);
+        hold on;
+        stem(ny, y, 'r', 'filled', 'LineWidth', 1.1);
+        grid on;
+        xlabel('Discrete-time index n');
+        ylabel('Amplitude');
+        title(formula, 'Interpreter', 'none');
+        legend('Original x[n]', 'Transformed signal', 'Location', 'best');
+        hold off;
 
-        switch operation.Value
-            case "Right shift + scale"
-                [ny, y] = shift_scale(n0, x0, shift, a, "right");
-                stem(ax, ny, y, "filled", "DisplayName", "Transformed signal");
-                formula = sprintf("y[n] = %.3g x[n - %d]", a, shift);
-
-            case "Left shift + scale"
-                [ny, y] = shift_scale(n0, x0, shift, a, "left");
-                stem(ax, ny, y, "filled", "DisplayName", "Transformed signal");
-                formula = sprintf("y[n] = %.3g x[n + %d]", a, shift);
-
-            case "Linear combination"
-                [ny, y] = linear_combination(n0, x0, a, shift, b, m, nPlot);
-                stem(ax, ny, y, "filled", "DisplayName", "Transformed signal");
-                formula = sprintf("y[n] = x[n] + (%.3g)x[n-%d] + (%.3g)x[n+%d]", ...
-                    a, shift, b, m);
-
-            case "Periodic extension"
-                [ny, y] = periodic_extension(n0, x0, nPlot);
-                stem(ax, ny, y, "filled", "DisplayName", "Periodic extension");
-                formula = sprintf("Periodic extension, N = %d", numel(x0));
-
-            case "Time reversal"
-                [ny, y] = time_reversal(n0, x0);
-                stem(ax, ny, y, "filled", "DisplayName", "Time-reversed signal");
-                formula = "y[n] = x[-n]";
-        end
-
-        title(ax, formula);
-        xlabel(ax, "Discrete-time index n");
-        ylabel(ax, "Amplitude");
-        legend(ax, "Location", "best");
-        grid(ax, "on");
-        hold(ax, "off");
-        info.Value = {formula; ...
-            sprintf("Original samples: %d", numel(x0)); ...
-            sprintf("Displayed output samples: %d", numel(y)); ...
-            "Non-periodic operations use zero outside the supplied signal support."};
+        lastN = ny;
+        lastY = y;
+        lastFormula = formula;
+        details = sprintf(['%s\nOriginal samples: %d\nOutput samples: %d\n' ...
+            'Output index range: %d to %d\n\n' ...
+            'Black: original signal    Red: transformed signal'], ...
+            formula, numel(x), numel(y), min(ny), max(ny));
+        set(info, 'String', details);
     end
+
+    function resetExample(~, ~)
+        set(operation, 'Value', 1);
+        set(nEdit, 'String', num2str(nDefault));
+        set(xEdit, 'String', num2str(xDefault));
+        set(kEdit, 'String', '5');
+        set(aEdit, 'String', '4');
+        set(bEdit, 'String', '-3');
+        set(mEdit, 'String', '4');
+        set(rangeEdit, 'String', '-10:17');
+        updatePlot();
+    end
+
+    function exportResult(~, ~)
+        if isempty(lastN)
+            errordlg('Apply an operation before exporting.', 'Nothing to export');
+            return;
+        end
+        assignin('base', 'n_result', lastN);
+        assignin('base', 'y_result', lastY);
+        assignin('base', 'operation_formula', lastFormula);
+        msgbox('Exported n_result, y_result, and operation_formula to the base workspace.', ...
+            'Export complete');
+    end
+end
+
+function makeLabel(parent, labelText, y)
+uicontrol(parent, 'Style', 'text', 'String', labelText, ...
+    'Position', [20 y 115 22], 'HorizontalAlignment', 'left');
+end
+
+function h = makeEdit(parent, value, y)
+h = uicontrol(parent, 'Style', 'edit', 'String', value, ...
+    'Position', [140 y 260 25], 'BackgroundColor', 'white');
+end
+
+function value = readScalar(handle, parameterName)
+value = str2double(get(handle, 'String'));
+if isempty(value) || isnan(value) || isinf(value)
+    error('Parameter %s must be a finite numeric scalar.', parameterName);
+end
+end
+
+function validateSignal(n, x)
+if isempty(n) || isempty(x) || numel(n) ~= numel(x)
+    error('Index and sample vectors must have the same nonzero length.');
+end
+if any(isnan(n)) || any(isinf(n)) || any(n ~= round(n))
+    error('Signal indices must be finite integers.');
+end
+if any(diff(n) ~= 1)
+    error('Signal indices must be consecutive and increasing, e.g. -3:4.');
+end
+end
+
+function validateIndexRange(nRange)
+if isempty(nRange) || any(isnan(nRange)) || any(isinf(nRange)) || ...
+        any(nRange ~= round(nRange)) || any(diff(nRange) ~= 1)
+    error('Output range must contain consecutive finite integers, e.g. -10:17.');
+end
 end
 
 function values = parseVector(inputText)
-% Parse vectors entered as MATLAB-style ranges or comma/space-separated values.
+% Parse vectors/ranges safely without EVAL.
 inputText = strtrim(inputText);
-if contains(inputText, ":")
-    parts = sscanf(strrep(inputText, ":", " "), "%f").';
+if isempty(inputText)
+    error('Please enter a numeric vector.');
+end
+if any(inputText == ':')
+    parts = sscanf(strrep(inputText, ':', ' '), '%f').';
     if numel(parts) == 2
+        if parts(2) < parts(1)
+            error('Range end must not be smaller than range start.');
+        end
         values = parts(1):parts(2);
     elseif numel(parts) == 3
+        if parts(2) == 0
+            error('Range step cannot be zero.');
+        end
         values = parts(1):parts(2):parts(3);
     else
-        error("Use a range such as -3:4 or -3:1:4.");
+        error('Use a range such as -3:4 or -3:1:4.');
     end
 else
-    values = sscanf(strrep(inputText, ",", " "), "%f").';
+    values = sscanf(strrep(inputText, ',', ' '), '%f').';
 end
-if isempty(values) || ~isnumeric(values) || any(~isfinite(values))
-    error("Enter a valid numeric vector, for example -3:4 or 1 0 2 4.");
+if isempty(values) || any(isnan(values)) || any(isinf(values))
+    error('Invalid numeric vector. Use spaces or commas between samples.');
 end
-values = values(:).';
 end

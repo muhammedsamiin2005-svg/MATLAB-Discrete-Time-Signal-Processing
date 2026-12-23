@@ -1,24 +1,27 @@
-function [ny, y] = shift_scale(n, x, shift, amplitude, direction)
-% SHIFT_SCALE Shift and scale a finite discrete-time signal.
-% direction = "right": y[k] = amplitude*x[k-shift]
-% direction = "left" : y[k] = amplitude*x[k+shift]
+function [ny, y] = shift_scale(n, x, k, a, direction)
+% SHIFT_SCALE Shift a discrete-time signal and scale its amplitude.
+% direction='right': y[n] = a*x[n-k]
+% direction='left' : y[n] = a*x[n+k]
 
-arguments
-    n (1,:) double
-    x (1,:) double
-    shift (1,1) double {mustBeInteger, mustBeNonnegative}
-    amplitude (1,1) double
-    direction (1,1) string {mustBeMember(direction, ["left","right"])}
+if nargin < 5
+    error('Usage: [ny,y] = shift_scale(n,x,k,a,''right''|''left'')');
 end
-
 if numel(n) ~= numel(x)
-    error("shift_scale:SizeMismatch", "n and x must have the same length.");
+    error('n and x must have equal lengths.');
+end
+if k < 0 || k ~= round(k)
+    error('k must be a nonnegative integer.');
+end
+if isnan(a) || isinf(a)
+    error('a must be finite.');
 end
 
-if direction == "right"
-    ny = n + shift;
+if strcmpi(direction, 'right')
+    ny = n + k;
+elseif strcmpi(direction, 'left')
+    ny = n - k;
 else
-    ny = n - shift;
+    error('direction must be ''right'' or ''left''.');
 end
-y = amplitude .* x;
+y = a .* x;
 end

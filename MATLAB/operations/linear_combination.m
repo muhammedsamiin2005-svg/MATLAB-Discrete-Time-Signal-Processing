@@ -1,27 +1,24 @@
 function [ny, y] = linear_combination(n, x, a, k, b, m, nRange)
-% LINEAR_COMBINATION Compute y[n] = x[n] + a*x[n-k] + b*x[n+m].
-% Samples outside the original signal support are zero.
+% LINEAR_COMBINATION Compute y[n]=x[n]+a*x[n-k]+b*x[n+m].
+% Samples outside the finite input support are treated as zero.
 
-arguments
-    n (1,:) double
-    x (1,:) double
-    a (1,1) double
-    k (1,1) double {mustBeInteger}
-    b (1,1) double
-    m (1,1) double {mustBeInteger}
-    nRange (1,:) double
+if nargin < 7
+    error('Usage: [ny,y] = linear_combination(n,x,a,k,b,m,nRange)');
 end
-
 if numel(n) ~= numel(x)
-    error("linear_combination:SizeMismatch", "n and x must have the same length.");
+    error('n and x must have equal lengths.');
 end
-if any(diff(nRange) ~= 1)
-    error("linear_combination:InvalidRange", "nRange must be a consecutive integer vector.");
+if k < 0 || k ~= round(k) || m ~= round(m)
+    error('k must be nonnegative integer and m must be integer.');
+end
+if any(isnan([a b])) || any(isinf([a b]))
+    error('Coefficients must be finite.');
+end
+if isempty(nRange) || any(diff(nRange) ~= 1)
+    error('nRange must be a nonempty consecutive index vector.');
 end
 
 ny = nRange;
-term1 = signal_at(n, x, ny);
-term2 = signal_at(n, x, ny - k);
-term3 = signal_at(n, x, ny + m);
-y = term1 + a .* term2 + b .* term3;
+y = signal_at(n, x, ny) + a .* signal_at(n, x, ny-k) ...
+    + b .* signal_at(n, x, ny+m);
 end
